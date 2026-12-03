@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>知識測驗</title>
+<style>
+:root{--bg:#f7f6f2;--card:#fff;--text:#1f2328;--muted:#6b7280;--line:#e3e1da;--accent:#2f6fed;--ok:#1a7f4b;--okbg:#e6f4ec;--bad:#c0392b;--badbg:#fbeae8;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#17181b;--card:#222428;--text:#ececec;--muted:#9aa0a8;--line:#34373d;--accent:#6c9bff;--ok:#5fd394;--okbg:#17332500;--bad:#ff8a7d;--badbg:#3a2220;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#17181b;--card:#222428;--text:#ececec;--muted:#9aa0a8;--line:#34373d;--accent:#6c9bff;--ok:#5fd394;--okbg:#173325;--bad:#ff8a7d;--badbg:#3a2220;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.7 -apple-system,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}
+main{max-width:720px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:1.6rem;margin:.2em 0}
+.sub{color:var(--muted);margin:0 0 20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:14px}
+.q{font-weight:600;margin:0 0 8px}
+label.opt{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-radius:8px;cursor:pointer;border:1px solid transparent}
+label.opt:hover{background:var(--bg)}
+label.opt input{margin-top:6px;accent-color:var(--accent)}
+input[type=text]{width:100%;padding:10px 12px;font:inherit;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text)}
+button{font:inherit;border:0;border-radius:10px;padding:11px 20px;background:var(--accent);color:#fff;cursor:pointer;margin:4px 8px 4px 0}
+button.ghost{background:transparent;color:var(--accent);border:1px solid var(--accent)}
+.score{text-align:center}
+.score .num{font-size:3rem;font-weight:700;color:var(--accent);line-height:1.2}
+.row{border-left:4px solid var(--line);padding:6px 12px;margin:10px 0;border-radius:4px}
+.row.ok{border-color:var(--ok);background:var(--okbg)}
+.row.bad{border-color:var(--bad);background:var(--badbg)}
+.row small{color:var(--muted);display:block}
+.hide{display:none}
+.warn{color:var(--bad);margin:6px 0}
+@media print{
+:root{--bg:#fff;--card:#fff;--text:#000;--muted:#444;--line:#bbb;--okbg:#fff;--badbg:#fff}
+body{font-size:12pt}
+.noprint,button{display:none!important}
+.card,.row{break-inside:avoid}
+main{max-width:none;padding:0}
+}
+</style>
+</head>
+<body>
+<main>
+<h1>知識測驗</h1>
+<p class="sub noprint">請輸入姓名並完成所有題目，送出後即可查看成績並列印。</p>
+
+<div id="quiz">
+  <div class="card"><div class="q">姓名</div><input type="text" id="name" placeholder="請輸入姓名" autocomplete="name"></div>
+  <div id="qs"></div>
+  <p class="warn hide" id="warn"></p>
+  <button id="submit">送出答案</button>
+</div>
+
+<div id="result" class="hide">
+  <div class="card score">
+    <div id="who"></div>
+    <div class="num" id="num"></div>
+    <div id="detail"></div>
+    <div class="sub" id="date"></div>
+  </div>
+  <div id="review"></div>
+  <div class="noprint">
+    <button id="print">列印結果</button>
+    <button class="ghost" id="retry">重新作答</button>
+  </div>
+</div>
+</main>
+
+<script>
+// ▼ 題目區：直接修改這裡即可。answer 是正確選項的索引（從 0 開始）
+const QUESTIONS = [
+  {q:"台灣最高的山是哪一座？", opts:["阿里山","玉山","雪山","合歡山"], answer:1, note:"玉山主峰海拔 3,952 公尺。"},
+  {q:"水的化學式是什麼？", opts:["CO₂","O₂","H₂O","NaCl"], answer:2, note:"一個水分子由兩個氫原子與一個氧原子組成。"},
+  {q:"一年有幾個月份有 31 天？", opts:["5 個","6 個","7 個","8 個"], answer:2, note:"1、3、5、7、8、10、12 月，共 7 個。"},
+  {q:"地球繞著哪個天體公轉？", opts:["月球","火星","太陽","木星"], answer:2, note:"地球約 365 天繞太陽一圈。"},
+  {q:"下列何者是哺乳類動物？", opts:["鯊魚","鯨魚","鱷魚","企鵝"], answer:1, note:"鯨魚用肺呼吸並哺乳，屬於哺乳類。"},
+  {q:"12 × 12 等於多少？", opts:["122","124","144","164"], answer:2, note:"12 × 12 = 144。"}
+];
+const PASS = 60; // 及格分數（百分制）
+// ▲ 題目區結束
+
+const $ = id => document.getElementById(id);
+const L = "ABCDEFGH";
+$("qs").innerHTML = QUESTIONS.map((x,i)=>`
+  <div class="card"><p class="q">${i+1}. ${x.q}</p>
+  ${x.opts.map((o,j)=>`<label class="opt"><input type="radio" name="q${i}" value="${j}"><span>${L[j]}. ${o}</span></label>`).join("")}</div>`).join("");
+
+$("submit").onclick = () => {
+  const name = $("name").value.trim();
+  const missing = QUESTIONS.map((_,i)=>document.querySelector(`input[name=q${i}]:checked`)?null:i+1).filter(Boolean);
+  if(!name || missing.length){
+    $("warn").textContent = (!name?"請輸入姓名。":"") + (missing.length?` 尚未作答：第 ${missing.join("、")} 題。`:"");
+    $("warn").classList.remove("hide"); return;
+  }
+  $("warn").classList.add("hide");
+  let right = 0, html = "";
+  QUESTIONS.forEach((x,i)=>{
+    const pick = +document.querySelector(`input[name=q${i}]:checked`).value;
+    const ok = pick===x.answer; if(ok) right++;
+    html += `<div class="row ${ok?"ok":"bad"}"><strong>${i+1}. ${x.q}</strong>
+      <small>你的答案：${L[pick]}. ${x.opts[pick]}　${ok?"✔ 正確":"✘ 錯誤"}</small>
+      ${ok?"":`<small>正確答案：${L[x.answer]}. ${x.opts[x.answer]}</small>`}
+      ${x.note?`<small>解析：${x.note}</small>`:""}</div>`;
+  });
+  const pct = Math.round(right/QUESTIONS.length*100);
+  $("who").textContent = "受測者：" + name;
+  $("num").textContent = pct + " 分";
+  $("detail").textContent = `答對 ${right} 題／共 ${QUESTIONS.length} 題　${pct>=PASS?"✔ 及格":"✘ 未及格"}`;
+  $("date").textContent = "測驗時間：" + new Date().toLocaleString("zh-TW");
+  $("review").innerHTML = html;
+  $("quiz").classList.add("hide"); $("result").classList.remove("hide");
+  window.scrollTo(0,0);
+};
+$("print").onclick = () => window.print();
+$("retry").onclick = () => {
+  document.querySelectorAll("input[type=radio]").forEach(r=>r.checked=false);
+  $("result").classList.add("hide"); $("quiz").classList.remove("hide"); window.scrollTo(0,0);
+};
+</script>
+</body>
+</html>
